@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>三角洲 3D：宇杰环球摸金大撤离（剧情横屏版）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'"></script>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1120; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color: #f8fafc; }
+
+  /* 微信/iOS 专用：CSS 强制旋转 90° 伪横屏 */
+  body.force-landscape {
+    position: fixed; top: 0; left: 100vw;
+    width: 100vh !important; height: 100vw !important;
+    transform: rotate(90deg);
+    transform-origin: 0 0;
+    overflow: hidden;
+  }
+
+  #threeWrap { position: absolute; inset: 0; z-index: 1; }
+  #floatLayer { position: absolute; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+  .float-tip {
+    position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    font-size: 14px; font-weight: 900; text-shadow: 0 2px 4px #000, 0 0 8px #000;
+  }
+
+  /* 一键横屏按钮（始终置顶可见） */
+  #btnLandscape {
+    position: absolute; top: 8px; right: 8px; z-index: 50;
+    padding: 6px 10px; border-radius: 12px;
+    background: rgba(15, 23, 42, 0.9); border: 2px solid #facc15;
+    color: #fde047; font-size: 12px; font-weight: 900; cursor: pointer;
+  }
+
+  .overlay { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(11, 17, 32, 0.9); backdrop-filter: blur(6px); padding: 12px; }
+  .hidden { display: none !important; }
+
+  .lobby-card {
+    width: 100%; max-width: 500px; max-height: 92%; overflow-y: auto;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 3px solid #38bdf8; border-radius: 20px; padding: 14px;
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+  }
+  .lobby-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-right: 78px; }
+  .lobby-title { margin: 0; font-size: 18px; color: #fde047; font-weight: 900; }
+  .wealth-tag { background: #0f172a; border: 2px solid #facc15; padding: 3px 9px; border-radius: 12px; font-weight: 900; color: #fde047; font-size: 13px; }
+
+  .story-banner {
+    background: rgba(56, 189, 248, 0.12); border-left: 4px solid #38bdf8;
+    border-radius: 8px; padding: 7px 10px; margin-bottom: 8px; font-size: 12px; color: #e2e8f0; line-height: 1.45;
+  }
+
+  .rank-box { background: #0f172a; border: 2px solid #475569; border-radius: 12px; padding: 7px 10px; margin-bottom: 8px; }
+  .rank-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: #38bdf8; margin-bottom: 4px; }
+  .exp-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  .exp-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width 0.3s; }
+
+  .diff-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .diff-btn {
+    padding: 7px 4px; border-radius: 10px; border: 2px solid #334155; background: #0f172a;
+    color: #94a3b8; font-size: 12px; font-weight: 900; cursor: pointer; text-align: center;
+  }
+  .diff-btn span { display: block; font-size: 10px; font-weight: 600; margin-top: 2px; }
+  .diff-btn.active-0 { border-color: #22c55e; background: rgba(34,197,94,0.2); color: #4ade80; }
+  .diff-btn.active-1 { border-color: #facc15; background: rgba(250,204,21,0.2); color: #fde047; }
+  .diff-btn.active-2 { border-color: #ef4444; background: rgba(239,68,68,0.25); color: #fca5a5; }
+
+  .gear-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .gear-btn {
+    padding: 7px 9px; border-radius: 10px; border: 2px solid #475569; background: #1e293b;
+    color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; text-align: left;
+  }
+  .gear-btn:active { transform: scale(0.97); }
+  .deploy-btn {
+    width: 100%; padding: 12px; font-size: 17px; font-weight: 900; color: #0f172a;
+    background: linear-gradient(90deg, #22c55e, #4ade80); border: 3px solid #14532d;
+    border-radius: 14px; box-shadow: 0 5px 0 #14532d; cursor: pointer; margin-bottom: 10px;
+  }
+  .deploy-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #14532d; }
+
+  .case-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .case-item {
+    position: relative; padding: 12px 3px 6px; border-radius: 10px; border: 2px solid #334155; background: #0f172a;
+    text-align: center; font-size: 11px; font-weight: 800; color: #64748b; cursor: pointer;
+  }
+  .code-badge {
+    position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 900;
+    padding: 1px 4px; border-radius: 5px; background: rgba(15,23,42,0.85); color: #fde047; border: 1px solid #facc15;
+  }
+  .hl-letter { color: #fde047; text-decoration: underline; font-size: 13px; }
+  .r-blue { border-color: #38bdf8; background: rgba(56,189,248,0.16); color: #e0f2fe; }
+  .r-purple { border-color: #c084fc; background: rgba(192,132,252,0.18); color: #f3e8ff; }
+  .r-gold { border-color: #facc15; background: rgba(250,204,21,0.22); color: #fef9c3; }
+  .r-red { border-color: #ef4444; background: rgba(239,68,68,0.26); color: #fee2e2; box-shadow: 0 0 10px rgba(239,68,68,0.5); }
+
+  #hudTop {
+    position: absolute; top: 8px; left: 8px; right: 98px; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 6px;
+  }
+  .hud-pill {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border-radius: 12px; background: rgba(15, 23, 42, 0.88);
+    border: 2px solid #38bdf8; color: #fff; font-size: 12px; font-weight: 900;
+  }
+  #timerPill { border-color: #22c55e; color: #4ade80; font-size: 13px; }
+  #timerPill.warn { border-color: #ef4444; color: #fca5a5; }
+
+  #centerBarWrap {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 15;
+    width: 230px; background: rgba(15,23,42,0.92); border: 2px solid #facc15; border-radius: 12px; padding: 8px 12px; text-align: center;
+  }
+  #centerBarLabel { font-size: 13px; font-weight: 900; color: #fde047; margin-bottom: 5px; }
+  .prog-bg { width: 100%; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  #centerBarFill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #fde047); }
+
+  /* 逃出绿烟专属发光按钮 */
+  #btnExtract {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 16;
+    padding: 13px 24px; border-radius: 99px; border: 3px solid #fef08a;
+    background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff;
+    font-size: 16px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.85), 0 5px 0 #14532d;
+    animation: pulseExt 0.8s infinite alternate;
+  }
+  #btnExtract:active { transform: translateX(-50%) translateY(3px); }
+  @keyframes pulseExt { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+
+  #chatBox { position: absolute; left: 10px; bottom: 130px; z-index: 10; max-width: 260px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+  .chat-msg { pointer-events: auto; padding: 5px 9px; border-radius: 10px; font-size: 12px; background: rgba(15,23,42,0.84); color: #f8fafc; border-left: 4px solid #38bdf8; }
+
+  #controls { position: absolute; bottom: 14px; left: 14px; right: 14px; z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+  #joystickBase { pointer-events: auto; width: 100px; height: 100px; border-radius: 50%; background: rgba(15,23,42,0.52); border: 3px solid rgba(255,255,255,0.45); position: relative; }
+  #joystickKnob { width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fde047, #f59e0b); border: 2px solid #78350f; position: absolute; left: 26px; top: 26px; }
+  .skill-pad { display: grid; grid-template-columns: repeat(2, 60px); gap: 8px; pointer-events: auto; }
+  .act-btn {
+    width: 60px; height: 60px; border-radius: 50%; font-size: 12px; font-weight: 900; color: #fff;
+    border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .act-btn:active { transform: translateY(3px); }
+  #btnLoot { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  #btnSwing { background: linear-gradient(135deg, #ef4444, #b91c1c); font-size: 19px; }
+  #btnDash { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
+  #btnRadar { background: linear-gradient(135deg, #10b981, #047857); }
+  .cd-dim { opacity: 0.45; }
+
+  .modal-box {
+    width: 92%; max-width: 430px; max-height: 90%; overflow-y: auto;
+    background: #1e293b; border: 3px solid #facc15;
+    border-radius: 20px; padding: 16px; text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+  }
+  .modal-title { font-size: 18px; font-weight: 900; color: #fde047; margin: 0 0 8px; }
+  .crack-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+  .crack-grid.single-col { grid-template-columns: 1fr; }
+  .crack-btn {
+    padding: 11px 8px; border-radius: 14px; border: 2px solid #38bdf8; background: #0f172a;
+    color: #fde047; font-size: 24px; font-weight: 900; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 0 #0284c7;
+  }
+  .crack-btn.text-opt { font-size: 15px; color: #f8fafc; padding: 11px; }
+  .crack-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0284c7; }
+  .crack-btn span { font-size: 13px; margin-top: 3px; color: #bae6fd; font-weight: 700; }
+
+  #laserCanvas {
+    width: 260px; height: 190px; border-radius: 14px; border: 3px solid #ef4444;
+    background: #090d16; margin: 8px auto; display: block; cursor: crosshair;
+    box-shadow: inset 0 0 24px rgba(239,68,68,0.35);
+  }
+  .loot-list { max-height: 150px; overflow-y: auto; text-align: left; background: #0f172a; border-radius: 12px; padding: 10px; margin: 10px 0; font-size: 13px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<div id="threeWrap"></div>
+<div id="floatLayer"></div>
+
+<!-- 一键横屏按钮 -->
+<button id="btnLandscape" onclick="toggleLandscape()">🔄 横屏</button>
+
+<!-- 局外：宇杰的特勤处 -->
+<div id="lobbyScreen" class="overlay">
+  <div class="lobby-card">
+    <div class="lobby-header">
+      <h1 class="lobby-title">🎖️ 宇杰的特勤处 3D</h1>
+      <div class="wealth-tag">🍵 <span id="totalWealth">5000</span></div>
+    </div>
+
+    <div class="story-banner">
+      📜 <b>绝密剧情：</b>昨晚，方块恐龙团洗劫了爷爷的大红袍茶馆，把 26 件神秘字母镇店之宝锁进了环球影城保险箱！宇杰，背上羽毛球拍，和队友阿星、方糖空降夺宝，冲回绿烟撤离！
+    </div>
+
+    <div class="rank-box">
+      <div class="rank-top">
+        <span id="rankName">🥉 Lv.1 青铜鼠鼠</span>
+        <span id="expText">EXP: 0 / 120</span>
+      </div>
+      <div class="exp-bg"><div class="exp-fill" id="expFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="diff-bar">
+      <button class="diff-btn active-0" id="diff0" onclick="selectDiff(0)">🟢 常规行动<span>带图标提示 | 免费</span></button>
+      <button class="diff-btn" id="diff1" onclick="selectDiff(1)">🟡 机密行动<span>全题型挑战 | 1000🍵</span></button>
+      <button class="diff-btn" id="diff2" onclick="selectDiff(2)">🔴 绝密行动<span>连环锁+大红 | 3000🍵</span></button>
+    </div>
+
+    <div class="gear-bar">
+      <button class="gear-btn" onclick="upBag()">🎒 背包: <span id="bagCapText">6格</span><br><span style="color:#fde047;" id="bagCost">扩容+3 (3000🍵)</span></button>
+      <button class="gear-btn" onclick="upArmor()">🪖 护甲: <span id="armorText">潮酷墨镜</span><br><span style="color:#fde047;" id="armorCost">升级三级头 (4000🍵)</span></button>
+      <button class="gear-btn" onclick="upRacket()">🏸 球拍: <span id="racketText">碳素球拍</span><br><span style="color:#fde047;" id="racketCost">升级光剑拍 (3500🍵)</span></button>
+      <button class="gear-btn" onclick="upJet()">🚀 喷气: <span id="jetText">Lv.1</span><br><span style="color:#fde047;" id="jetCost">缩短冷却 (3000🍵)</span></button>
+    </div>
+
+    <button class="deploy-btn" id="deployBtn" onclick="startRaid()">🚁 空降 3D 环球影城夺宝 (免费)</button>
+
+    <div style="font-size:12px;font-weight:900;color:#38bdf8;margin-bottom:6px;">
+      🏛️ 26字母代号藏品展柜 (<span id="caseCount">0</span>/26) — 点击听真人发音
+    </div>
+    <div class="case-grid" id="displayCase"></div>
+  </div>
+</div>
+
+<!-- 局内 HUD -->
+<div id="hudTop" class="hidden">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <div class="hud-pill">❤️ <span id="hpText">100</span></div>
+    <div class="hud-pill">🎒 <span id="bagUsed">0</span>/<span id="bagMax">6</span></div>
+    <div class="hud-pill" style="border-color:#facc15;color:#fde047;">💰 <span id="raidVal">0</span></div>
+  </div>
+  <div class="hud-pill" id="timerPill">⏱️ 90s</div>
+</div>
+
+<div id="centerBarWrap" class="hidden">
+  <div id="centerBarLabel">正在扫描...</div>
+  <div class="prog-bg"><div id="centerBarFill"></div></div>
+</div>
+
+<!-- 逃出绿烟专属按钮 -->
+<button id="btnExtract" class="hidden" onclick="triggerExtract()">🚁 逃出绿烟！呼叫直升机撤离</button>
+
+<div id="chatBox" class="hidden"></div>
+
+<div id="controls" class="hidden">
+  <div id="joystickBase"><div id="joystickKnob"></div></div>
+  <div class="skill-pad">
+    <button class="act-btn" id="btnDash" onclick="useDash()">🚀<span style="font-size:10px;">喷气</span></button>
+    <button class="act-btn" id="btnRadar" onclick="useRadar()">📡<span style="font-size:10px;">雷达</span></button>
+    <button class="act-btn" id="btnLoot" onclick="tryLootOrTalk()">📦<span style="font-size:10px;">搜刮</span></button>
+    <button class="act-btn" id="btnSwing" onclick="doSwing()">🏸</button>
+  </div>
+</div>
+
+<!-- 大红保险箱破译弹窗 -->
+<div id="crackOverlay" class="overlay hidden">
+  <div class="modal-box">
+    <h2 class="modal-title" id="crackTitle">🔐 破译大红保险箱！</h2>
+    <p style="font-size:14px;color:#e2e8f0;margin:0 0 8px;line-height:1.45;" id="crackSub"></p>
+    <button class="hud-pill" id="replayBtn" style="margin-bottom:8px;cursor:pointer;" onclick="replayCrackSound()">🔊 再听一次语音</button>
+    <div class="crack-grid" id="crackChoices"></div>
+
+    <div id="laserStage" class="hidden">
+      <div class="prog-bg" style="margin-bottom:6px;"><div id="laserFill" style="height:100%;width:0%;background:linear-gradient(90deg,#ef4444,#fde047);"></div></div>
+      <canvas id="laserCanvas" width="260" height="190"></canvas>
+      <div style="font-size:12px;color:#fca5a5;font-weight:800;">⚡ 沿着四线三格里的发光字母划过去，切开保险箱！</div>
+    </div>
+  </div>
+</div>
+
+<!-- 撤离结算弹窗 -->
+<div id="resultOverlay" class="overlay hidden">
+  <div class="modal-box">
+    <h2 class="modal-title" id="resTitle">🚁 撤离成功！</h2>
+    <div style="font-size:19px;font-weight:900;color:#4ade80;" id="resValue">带出价值：0 🍵</div>
+    <div style="font-size:13px;color:#38bdf8;margin-top:4px;font-weight:800;" id="resExp"></div>
+    <div class="loot-list" id="resList"></div>
+    <button class="deploy-btn" style="margin-bottom:0;" onclick="returnToLobby()">返回特勤处升级装备</button>
+  </div>
+</div>
+
+<script>
+/* ====== 1. 一键横屏（原生全屏 + 微信/iOS 强制 90° 旋转） ====== */
+let isForceLandscape = false;
+function getViewW() { return isForceLandscape ? window.innerHeight : window.innerWidth; }
+function getViewH() { return isForceLandscape ? window.innerWidth : window.innerHeight; }
+
+function resize3D() {
+  if (!camera || !renderer) return;
+  const w = getViewW(), h = getViewH();
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+async function toggleLandscape() {
+  const btn = document.getElementById('btnLandscape');
+  try {
+    if (!document.fullscreenElement && !isForceLandscape) {
+      await document.documentElement.requestFullscreen();
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock('landscape');
+        btn.textContent = '🔄 竖屏';
+        setTimeout(resize3D, 150);
+        return;
+      }
+    } else if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      btn.textContent = '🔄 横屏';
+      setTimeout(resize3D, 150);
+      return;
+    }
+  } catch (e) {}
+
+  isForceLandscape = !isForceLandscape;
+  document.body.classList.toggle('force-landscape', isForceLandscape);
+  btn.textContent = isForceLandscape ? '🔄 竖屏' : '🔄 横屏';
+  resize3D();
+}
+window.addEventListener('resize', resize3D);
+
+/* ====== 2. 藏品与3年级考点数据（修复 Yo-yo 发音为 yoyo） ====== */
+const COLLECTIBLES = [
+  { id:'T', w:'Tea', cn:'极品大红袍', e:'🍵', s:'Tea', r:'red', val:8800, cat:'food' },
+  { id:'D', w:'Drum', cn:'黄金架子鼓', e:'🥁', s:'Drum', r:'red', val:9200, cat:'item' },
+  { id:'A', w:'Apple', cn:'非洲之苹果', e:'🍎', s:'Apple', r:'red', val:9999, cat:'food' },
+  { id:'R', w:'Robot', cn:'星际小机甲', e:'🤖', s:'Robot', r:'red', val:8500, cat:'item' },
+  { id:'Q', w:'Queen', cn:'传说大皇冠', e:'👑', s:'Queen', r:'red', val:9500, cat:'item' },
+  { id:'L', w:'Lion', cn:'黄金小狮王', e:'🦁', s:'Lion', r:'red', val:8200, cat:'animal' },
+  { id:'H', w:'Hat', cn:'黄金三级头', e:'🎩', s:'Hat', r:'gold', val:4500, cat:'item' },
+  { id:'V', w:'Van', cn:'装甲撤离车', e:'🚐', s:'Van', r:'gold', val:4200, cat:'item' },
+  { id:'X', w:'Fox', cn:'九尾小狐狸', e:'🦊', s:'Fox', r:'gold', val:3800, cat:'animal' },
+  { id:'Z', w:'Zebra', cn:'潮玩小斑马', e:'🦓', s:'Zebra', r:'gold', val:3600, cat:'animal' },
+  { id:'U', w:'Umbrella', cn:'防空投神伞', e:'☂️', s:'Umbrella', r:'gold', val:3500, cat:'item' },
+  { id:'C', w:'Cat', cn:'招财功夫猫', e:'🐱', s:'Cat', r:'gold', val:4000, cat:'animal' },
+  { id:'B', w:'Banana', cn:'小黄人香蕉', e:'🍌', s:'Banana', r:'purple', val:1800, cat:'food' },
+  { id:'W', w:'Watermelon', cn:'冰镇大西瓜', e:'🍉', s:'Watermelon', r:'purple', val:1600, cat:'food' },
+  { id:'M', w:'Mango', cn:'爆汁大芒果', e:'🥭', s:'Mango', r:'purple', val:1500, cat:'food' },
+  { id:'G', w:'Grape', cn:'紫水晶葡萄', e:'🍇', s:'Grape', r:'purple', val:1700, cat:'food' },
+  { id:'K', w:'Kite', cn:'战术大风筝', e:'🪁', s:'Kite', r:'purple', val:1400, cat:'item' },
+  { id:'Y', w:'Yo-yo', cn:'炫光溜溜球', e:'🪀', s:'yoyo', r:'purple', val:1500, cat:'item' },
+  { id:'S', w:'Sun', cn:'太阳能量球', e:'☀️', s:'Sun', r:'purple', val:1900, cat:'item' },
+  { id:'O', w:'Orange', cn:'维C大橙子', e:'🍊', s:'Orange', r:'blue', val:800, cat:'food' },
+  { id:'P', w:'Peach', cn:'脆甜水蜜桃', e:'🍑', s:'Peach', r:'blue', val:750, cat:'food' },
+  { id:'J', w:'Juice', cn:'彩虹能量汁', e:'🧃', s:'Juice', r:'blue', val:900, cat:'food' },
+  { id:'I', w:'Ice', cn:'极地大冰块', e:'🧊', s:'Ice', r:'blue', val:700, cat:'food' },
+  { id:'E', w:'Egg', cn:'恐龙茶叶蛋', e:'🥚', s:'Egg', r:'blue', val:850, cat:'food' },
+  { id:'N', w:'Nut', cn:'松鼠大坚果', e:'🥜', s:'Nut', r:'blue', val:650, cat:'food' },
+  { id:'F', w:'Fish', cn:'彩虹小飞鱼', e:'🐟', s:'Fish', r:'blue', val:950, cat:'animal' }
+];
+const DIALOGUES = [
+  { q:"Do you like apples?", ok:"Yes, I do!", bad:["I'm ten.", "It's red."] },
+  { q:"What's your name?", ok:"My name is YuJie.", bad:["I like tea.", "Thank you!"] },
+  { q:"I'd like some juice, please.", ok:"Here you are!", bad:["Good morning!", "Nice to meet you."] },
+  { q:"How old are you?", ok:"I'm nine years old.", bad:["I'm fine, thank you.", "Yes, it is."] },
+  { q:"What color is the banana?", ok:"It's yellow!", bad:["I have a cat.", "No, I don't."] },
+  { q:"Nice to meet you!", ok:"Nice to meet you, too!", bad:["Goodbye!", "Here you are."] }
+];
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const RARITY_CN = { red:'大红', gold:'大金', purple:'紫装', blue:'蓝装' };
+const RARITY_ICON = { red:'🔴', gold:'🟡', purple:'🟣', blue:'🔵' };
+const RARITY_COL = { red:'#ef4444', gold:'#facc15', purple:'#c084fc', blue:'#38bdf8' };
+const RANKS = ['🥉 Lv.1 青铜鼠鼠', '🥈 Lv.2 白银摸金校尉', '🥇 Lv.3 黄金特战干员', '💎 Lv.4 铂金空投战神', '👑 Lv.5 钻石大红之王', '🔥 Lv.6 荣耀三角洲传奇'];
+const DIFFS = [
+  { name:'常规行动', fee:0, mult:1, rounds:1, enemySpd:4.2, enemyCount:4, safeCount:4, sky:0x132a24 },
+  { name:'机密行动', fee:1000, mult:1.6, rounds:1, enemySpd:5.5, enemyCount:6, safeCount:5, sky:0x162038 },
+  { name:'绝密行动', fee:3000, mult:2.5, rounds:2, enemySpd:6.8, enemyCount:8, safeCount:6, sky:0x240b36 }
+];
+
+function hlWord(w, id) {
+  const idx = w.toUpperCase().indexOf(id);
+  return idx < 0 ? w : w.slice(0, idx) + `<span class="hl-letter">${w[idx]}</span>` + w.slice(idx + 1);
+}
+
+/* ====== 3. 在线真人发音与音效 ====== */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const voiceAudio = new Audio();
+let audioUnlocked = false;
+function unlockMobileAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  voiceAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  voiceAudio.play().catch(()=>{});
+}
+window.addEventListener('pointerdown', unlockMobileAudio, { once: true });
+window.addEventListener('touchstart', unlockMobileAudio, { once: true });
+
+function fallbackTTS(lang, text, pitch, rate) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang; u.pitch = pitch; u.rate = rate;
+  window.speechSynthesis.speak(u);
+}
+function speak(role, text) {
+  unlockMobileAudio();
+  if (role === 'phonics') {
+    const clean = text.replace(/[!！]/g, '').trim();
+    voiceAudio.pause();
+    voiceAudio.src = 'https://dict.youdao.com/dictvoice?type=2&audio=' + encodeURIComponent(clean);
+    voiceAudio.currentTime = 0;
+    const p = voiceAudio.play();
+    if (p && p.catch) p.catch(() => fallbackTTS('en-US', text, 1.0, 0.88));
+    return;
+  }
+  fallbackTTS('zh-CN', text, role === 'grandpa' ? 0.65 : 1.18, role === 'grandpa' ? 0.85 : 1.15);
+}
+function playTone(freq, dur=0.12, type='triangle', vol=0.16) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function sfxRedDrop() { playTone(880,0.1,'sine',0.2); setTimeout(()=>playTone(1174,0.12,'sine',0.22),90); setTimeout(()=>playTone(1760,0.28,'triangle',0.24),190); }
+function sfxBlueDrop() { playTone(660,0.09,'sine',0.15); setTimeout(()=>playTone(880,0.14,'sine',0.15),80); }
+function sfxRadar() { playTone(1200,0.18,'sine',0.12); setTimeout(()=>playTone(1600,0.25,'sine',0.1),140); }
+function sfxDash() { playTone(280,0.18,'sawtooth',0.16); playTone(520,0.14,'triangle',0.12); }
+function sfxAlarm() { playTone(440,0.18,'sawtooth',0.22); setTimeout(()=>playTone(330,0.22,'sawtooth',0.22),180); }
+function sfxLaser() { playTone(920 + Math.random()*300, 0.04, 'sawtooth', 0.06); }
+
+/* ====== 4. 特勤处状态 ====== */
+let totalWealth = 5000, exp = 0, rankIdx = 0, diffIdx = 0;
+let bagCap = 6, armorLv = 0, racketLv = 0, jetLv = 1;
+const unlockedVault = new Set();
+
+function selectDiff(i) {
+  diffIdx = i;
+  for (let k = 0; k < 3; k++) document.getElementById('diff' + k).className = 'diff-btn' + (k === i ? ' active-' + k : '');
+  const d = DIFFS[i];
+  document.getElementById('deployBtn').textContent = `🚁 空降 3D ${d.name}` + (d.fee ? ` (门票${d.fee}🍵)` : ' (免费)');
+}
+function renderLobby() {
+  document.getElementById('totalWealth').textContent = totalWealth;
+  const needExp = (rankIdx + 1) * 120;
+  document.getElementById('rankName').textContent = RANKS[Math.min(rankIdx, RANKS.length - 1)];
+  document.getElementById('expText').textContent = `EXP: ${exp} / ${needExp}`;
+  document.getElementById('expFill').style.width = Math.min(100, (exp / needExp) * 100) + '%';
+
+  document.getElementById('bagCapText').textContent = bagCap + '格';
+  document.getElementById('bagCost').textContent = bagCap >= 15 ? '已满级' : '扩容+3 (3000🍵)';
+  const armorNames = ['潮酷墨镜', '黄金三级头', '六级赛博甲'];
+  document.getElementById('armorText').textContent = armorNames[armorLv];
+  document.getElementById('armorCost').textContent = armorLv >= 2 ? '已满级' : (armorLv === 0 ? '升级三级头 (4000🍵)' : '升级六级甲 (9000🍵)');
+  const racketNames = ['碳素球拍', '雷霆光剑拍', '传说龙吟拍'];
+  document.getElementById('racketText').textContent = racketNames[racketLv];
+  document.getElementById('racketCost').textContent = racketLv >= 2 ? '已满级' : (racketLv === 0 ? '升级光剑拍 (3500🍵)' : '升级龙吟拍 (8000🍵)');
+  document.getElementById('jetText').textContent = 'Lv.' + jetLv;
+  document.getElementById('jetCost').textContent = jetLv >= 3 ? '已满级' : `升级Lv.${jetLv+1} (${jetLv*3000}🍵)`;
+
+  document.getElementById('caseCount').textContent = unlockedVault.size;
+  const grid = document.getElementById('displayCase'); grid.innerHTML = '';
+  COLLECTIBLES.forEach(it => {
+    const got = unlockedVault.has(it.id);
+    const d = document.createElement('div');
+    d.className = 'case-item ' + (got ? 'r-' + it.r : '');
+    d.innerHTML = got
+      ? `<div class="code-badge">${it.id}${it.id.toLowerCase()}</div>${it.e}<br>${hlWord(it.w, it.id)}`
+      : `<div class="code-badge" style="opacity:0.45;">${it.id}</div>❓<br>未摸出`;
+    if (got) d.onclick = () => { sfxBlueDrop(); speak('phonics', it.s); };
+    grid.appendChild(d);
+  });
+}
+function upBag() { if (bagCap>=15) return; if (totalWealth<3000) return alert('茶币不够！'); totalWealth-=3000; bagCap+=3; sfxRedDrop(); renderLobby(); }
+function upArmor() { const cost = armorLv===0?4000:9000; if (armorLv>=2) return; if (totalWealth<cost) return alert('茶币不够！'); totalWealth-=cost; armorLv++; sfxRedDrop(); renderLobby(); }
+function upRacket() { const cost = racketLv===0?3500:8000; if (racketLv>=2) return; if (totalWealth<cost) return alert('茶币不够！'); totalWealth-=cost; racketLv++; sfxRedDrop(); renderLobby(); }
+function upJet() { const cost = jetLv*3000; if (jetLv>=3) return; if (totalWealth<cost) return alert('茶币不够！'); totalWealth-=cost; jetLv++; sfxRedDrop(); renderLobby(); }
+
+/* ====== 5. Three.js 3D 场景 ====== */
+let scene, camera, renderer, heroGroup, racketPivot, jetFlame, radarMesh;
+let smokeParticles = [], boxObjs = [], enemyObjs = [], dynamicGroup;
+const WORLD_HALF = 32;
+const EXTRACT_PT = { x: -8, z: -8, r: 4.2 };
+
+function makeBox(w, h, d, color, emissive=0x000000) {
+  return new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, emissive, roughness: 0.55, metalness: 0.15 })
+  );
+}
+
+function init3D() {
+  if (typeof THREE === 'undefined') { alert('3D 引擎加载失败，请检查网络后刷新！'); return; }
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x132a24);
+  scene.fog = new THREE.FogExp2(0x132a24, 0.015);
+
+  camera = new THREE.PerspectiveCamera(52, getViewW() / getViewH(), 0.5, 160);
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(getViewW(), getViewH());
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  document.getElementById('threeWrap').appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+  dirLight.position.set(18, 35, 22);
+  scene.add(dirLight);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(WORLD_HALF*2 + 16, WORLD_HALF*2 + 16),
+    new THREE.MeshStandardMaterial({ color: 0x1e4d38, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+  const grid = new THREE.GridHelper(WORLD_HALF*2, 32, 0x2dd4bf, 0x134e4a);
+  grid.position.y = 0.02; grid.material.opacity = 0.25; grid.material.transparent = true; scene.add(grid);
+
+  const road1 = makeBox(60, 0.06, 5, 0x334155); road1.position.set(0, 0.03, 0); scene.add(road1);
+  const road2 = makeBox(5, 0.06, 52, 0x334155); road2.position.set(-8, 0.03, 0); scene.add(road2);
+  const road3 = makeBox(5, 0.06, 52, 0x334155); road3.position.set(14, 0.03, 0); scene.add(road3);
+
+  // 1) 爷爷大红袍茶馆
+  const teaHouse = new THREE.Group();
+  const thBody = makeBox(8, 4, 5.5, 0xfef3c7); thBody.position.y = 2; teaHouse.add(thBody);
+  const thRoof = new THREE.Mesh(new THREE.ConeGeometry(6.5, 3, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
+  thRoof.position.y = 5.4; thRoof.rotation.y = Math.PI/4; teaHouse.add(thRoof);
+  const lan1 = new THREE.Mesh(new THREE.SphereGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626 }));
+  lan1.position.set(-3, 3.6, 3); teaHouse.add(lan1);
+  const lan2 = lan1.clone(); lan2.position.x = 3; teaHouse.add(lan2);
+  teaHouse.position.set(-8, 0, -15); scene.add(teaHouse);
+
+  // 2) 小黄人水果冰室
+  const minion = new THREE.Group();
+  const mBody = makeBox(7, 4.2, 5, 0xfacc15); mBody.position.y = 2.1; minion.add(mBody);
+  const mTop = makeBox(7.6, 1.2, 5.6, 0x2563eb); mTop.position.y = 4.6; minion.add(mTop);
+  minion.position.set(-22, 0, -14); scene.add(minion);
+
+  // 3) 魔法潮玩屋
+  const magic = new THREE.Group();
+  const mgBody = makeBox(6.5, 5, 6, 0x312e81); mgBody.position.y = 2.5; magic.add(mgBody);
+  const mgRoof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 5, 6), new THREE.MeshStandardMaterial({ color: 0x6b21a8, emissive: 0x3b0764 }));
+  mgRoof.position.y = 7.4; magic.add(mgRoof);
+  magic.position.set(14, 0, -18); scene.add(magic);
+
+  // 4) 侏罗纪恐龙大门
+  const gate = new THREE.Group();
+  const p1 = makeBox(1.5, 8, 1.5, 0x78350f); p1.position.set(0, 4, -5); gate.add(p1);
+  const p2 = p1.clone(); p2.position.z = 5; gate.add(p2);
+  const beam = makeBox(1.8, 1.8, 12.5, 0x92400e); beam.position.set(0, 8.2, 0); gate.add(beam);
+  const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.7), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c }));
+  f1.position.set(0, 9.5, -5); gate.add(f1);
+  const f2 = f1.clone(); f2.position.z = 5; gate.add(f2);
+  gate.position.set(25, 0, 0); scene.add(gate);
+
+  // 5) 环球星光舞台
+  const stage = makeBox(10, 0.8, 6, 0x1e1b4b, 0x312e81); stage.position.set(3, 0.4, 18); scene.add(stage);
+
+  // 绿烟撤离点
+  const extRing = new THREE.Mesh(
+    new THREE.RingGeometry(EXTRACT_PT.r - 0.35, EXTRACT_PT.r, 32),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide })
+  );
+  extRing.rotation.x = -Math.PI / 2; extRing.position.set(EXTRACT_PT.x, 0.08, EXTRACT_PT.z); scene.add(extRing);
+
+  const extFill = new THREE.Mesh(
+    new THREE.CircleGeometry(EXTRACT_PT.r - 0.35, 32),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+  );
+  extFill.rotation.x = -Math.PI / 2; extFill.position.set(EXTRACT_PT.x, 0.06, EXTRACT_PT.z); scene.add(extFill);
+
+  for (let i = 0; i < 16; i++) {
+    const sm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45 + Math.random()*0.4, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.5 })
+    );
+    sm.userData = { y: Math.random() * 8, ox: (Math.random()-0.5)*2, oz: (Math.random()-0.5)*2, spd: 1.8 + Math.random()*1.5 };
+    sm.position.set(EXTRACT_PT.x + sm.userData.ox, sm.userData.y, EXTRACT_PT.z + sm.userData.oz);
+    scene.add(sm); smokeParticles.push(sm);
+  }
+
+  radarMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.8, 1.3, 40),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+  );
+  radarMesh.rotation.x = -Math.PI / 2; radarMesh.position.y = 0.2; radarMesh.visible = false; scene.add(radarMesh);
+
+  dynamicGroup = new THREE.Group(); scene.add(dynamicGroup);
+}
+
+function buildHero3D() {
+  if (heroGroup) scene.remove(heroGroup);
+  heroGroup = new THREE.Group();
+  const bodyCol = armorLv === 2 ? 0x4c1d95 : 0x1e293b;
+  const body = makeBox(1.1, 1.3, 0.75, bodyCol); body.position.y = 1.05; heroGroup.add(body);
+  const chest = makeBox(0.6, 0.7, 0.82, armorLv === 2 ? 0xa855f7 : 0x38bdf8, 0x0284c7); chest.position.y = 1.1; heroGroup.add(chest);
+  const legL = makeBox(0.38, 0.6, 0.45, 0x0f172a); legL.position.set(-0.28, 0.3, 0); heroGroup.add(legL);
+  const legR = legL.clone(); legR.position.x = 0.28; heroGroup.add(legR);
+  const head = makeBox(0.95, 0.95, 0.95, 0xfde68a); head.position.y = 2.2; heroGroup.add(head);
+
+  if (armorLv >= 1) {
+    const helm = makeBox(1.12, 0.65, 1.12, armorLv === 2 ? 0xa855f7 : 0xfacc15, armorLv === 2 ? 0x581c87 : 0x713f12);
+    helm.position.y = 2.55; heroGroup.add(helm);
+    const visor = makeBox(0.92, 0.28, 0.2, 0x38bdf8, 0x0284c7); visor.position.set(0, 2.25, 0.48); heroGroup.add(visor);
+  } else {
+    const hair = makeBox(1.05, 0.4, 1.05, 0x0f172a); hair.position.y = 2.7; heroGroup.add(hair);
+    const glass = makeBox(0.9, 0.24, 0.16, 0x0f172a); glass.position.set(0, 2.25, 0.48); heroGroup.add(glass);
+  }
+  const scarf = makeBox(0.55, 0.25, 1.1, 0xef4444); scarf.position.set(0, 1.65, -0.55); heroGroup.add(scarf);
+
+  racketPivot = new THREE.Group(); racketPivot.position.set(0.75, 1.3, 0.2);
+  const handle = makeBox(0.14, 1.2, 0.14, racketLv > 0 ? 0xfacc15 : 0x38bdf8, racketLv > 0 ? 0xca8a04 : 0x0284c7);
+  handle.position.y = 0.5; racketPivot.add(handle);
+  const headR = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.08, 8, 16),
+    new THREE.MeshStandardMaterial({ color: racketLv > 1 ? 0xef4444 : 0xfef08a, emissive: racketLv > 0 ? 0xf59e0b : 0x38bdf8 })
+  );
+  headR.position.y = 1.45; racketPivot.add(headR);
+  racketPivot.rotation.x = 0.6; heroGroup.add(racketPivot);
+
+  jetFlame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.6, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  jetFlame.rotation.x = -Math.PI / 2; jetFlame.position.set(0, 1.0, -1.1); jetFlame.visible = false; heroGroup.add(jetFlame);
+  scene.add(heroGroup);
+}
+
+/* ====== 6. 局内摸金与剧情事件 ====== */
+let inRaid = false, paused = false, extracting = false;
+let raidTime = 90, raidBag = [], heroHp = 100, dashCd = 0, radarCd = 0, radarScale = 0;
+let scanningBox = null, scanProg = 0, extractProg = 0;
+let warnedLowTime = false, warnedInSmoke = false;
+let floats = [];
+const player = { x: -8, z: -1, speed: 9.2, rotY: 0, swing: 0, dashTime: 0 };
+
+function spawnFloat3D(x, y, z, text, color='#fff') {
+  const el = document.createElement('div');
+  el.className = 'float-tip'; el.textContent = text; el.style.color = color;
+  document.getElementById('floatLayer').appendChild(el);
+  floats.push({ x, y, z, life: 2.0, el });
+}
+
+function startRaid() {
+  unlockMobileAudio();
+  const d = DIFFS[diffIdx];
+  if (totalWealth < d.fee) return alert(`进入${d.name}需要 ${d.fee} 茶币门票！`);
+  totalWealth -= d.fee;
+
+  scene.background = new THREE.Color(d.sky);
+  scene.fog.color = new THREE.Color(d.sky);
+  buildHero3D();
+
+  while (dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
+  boxObjs = []; enemyObjs = [];
+  document.getElementById('floatLayer').innerHTML = ''; floats = [];
+
+  document.getElementById('lobbyScreen').classList.add('hidden');
+  document.getElementById('hudTop').classList.remove('hidden');
+  document.getElementById('chatBox').classList.remove('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+  document.getElementById('btnExtract').classList.add('hidden');
+
+  inRaid = true; paused = false; extracting = false;
+  warnedLowTime = false; warnedInSmoke = false;
+  raidTime = 90; raidBag = [];
+  heroHp = 100 + armorLv * 50;
+  dashCd = 0; radarCd = 0; radarScale = 0; scanningBox = null; scanProg = 0; extractProg = 0;
+  player.x = -8; player.z = -1; player.dashTime = 0; player.rotY = 0;
+
+  const spots = [
+    [-20,-8],[-22,8],[-14,16],[3,12],[10,-8],[16,4],
+    [22,-10],[22,12],[10,20],[-2,-18],[26,6],[-24,18]
+  ].sort(() => Math.random() - 0.5);
+
+  spots.forEach((pt, i) => {
+    const isSafe = i < d.safeCount;
+    const g = new THREE.Group();
+    const box = makeBox(1.6, 1.5, 1.6, isSafe ? 0xdc2626 : 0x0284c7, isSafe ? 0x7f1d1d : 0x075985);
+    box.position.y = 0.75; g.add(box);
+    const topBand = makeBox(1.7, 0.25, 1.7, isSafe ? 0xfacc15 : 0xe0f2fe); topBand.position.y = 1.4; g.add(topBand);
+    g.position.set(pt[0], 0, pt[1]);
+    dynamicGroup.add(g);
+    boxObjs.push({ x: pt[0], z: pt[1], kind: isSafe ? 'safe' : 'normal', opened: false, mesh: g });
+  });
+
+  for (let i = 0; i < d.enemyCount; i++) {
+    const isBoss = (diffIdx === 2 && i === 0);
+    const g = new THREE.Group();
+    const s = isBoss ? 1.55 : 1.05;
+    const body = makeBox(1.2*s, 1.6*s, 1.2*s, isBoss ? 0xef4444 : (i%2===0 ? 0x22c55e : 0x64748b), isBoss ? 0x7f1d1d : 0x000000);
+    body.position.y = 0.8*s; g.add(body);
+    const eye = makeBox(0.9*s, 0.28*s, 0.2*s, 0xfef08a, 0xfacc15); eye.position.set(0, 1.25*s, 0.58*s); g.add(eye);
+    const ex = 6 + Math.random()*20, ez = (Math.random()-0.5)*34;
+    g.position.set(ex, 0, ez);
+    dynamicGroup.add(g);
+    enemyObjs.push({ x: ex, z: ez, isBoss, stun: 0, alert: 0, mesh: g });
+  }
+
+  updateRaidHUD();
+  pushChat(`👴 爷爷：孙儿！恐龙团把茶馆宝贝锁进红色保险箱了，快帮爷爷抢回来！`);
+  setTimeout(() => { if (inRaid) pushChat(`🧊 方糖：我躲在小黄人冰室后面，记得按雷达找箱子，抢完回绿烟点按钮撤离！`); }, 2800);
+  speak('grandpa', `孙儿，方块恐龙把咱家宝贝锁进红色保险箱了！抢完快回茶馆绿烟处撤离！`);
+}
+
+function triggerExtract() {
+  if (!inRaid || paused || extracting) return;
+  extracting = true; extractProg = 0;
+  document.getElementById('btnExtract').classList.add('hidden');
+  document.getElementById('centerBarLabel').textContent = '🚁 直升机降落中！守住绿烟...';
+  document.getElementById('centerBarWrap').classList.remove('hidden');
+  sfxRadar();
+  pushChat(`🚁 阿星：收到信号！直升机正在降落，坚持 2 秒立刻带你起飞！`);
+}
+
+function updateRaidHUD() {
+  document.getElementById('hpText').textContent = Math.max(0, Math.round(heroHp));
+  document.getElementById('bagUsed').textContent = raidBag.length;
+  document.getElementById('bagMax').textContent = bagCap;
+  const val = Math.round(raidBag.reduce((s, i) => s + i.val, 0) * DIFFS[diffIdx].mult);
+  document.getElementById('raidVal').textContent = val;
+  const tp = document.getElementById('timerPill');
+  tp.textContent = '⏱️ ' + Math.ceil(raidTime) + 's';
+  tp.classList.toggle('warn', raidTime <= 20);
+}
+function pushChat(text) {
+  const box = document.getElementById('chatBox');
+  const d = document.createElement('div'); d.className = 'chat-msg'; d.textContent = text;
+  box.appendChild(d);
+  if (box.children.length > 3) box.removeChild(box.firstChild);
+}
+
+/* ====== 7. 技能、挥拍与破译 ====== */
+function useDash() {
+  if (!inRaid || paused || dashCd > 0) return;
+  dashCd = Math.max(2.0, 5.0 - jetLv * 1.0); player.dashTime = 0.48 + jetLv * 0.08; sfxDash();
+  spawnFloat3D(player.x, 3.2, player.z, '🚀 3D 喷气推进！', '#38bdf8');
+}
+function useRadar() {
+  if (!inRaid || paused || radarCd > 0) return;
+  radarCd = 6.5; radarScale = 1; radarMesh.visible = true; sfxRadar();
+  spawnFloat3D(player.x, 3.2, player.z, '📡 脉冲雷达扫描！', '#4ade80');
+}
+function doSwing() {
+  if (!inRaid || paused) return;
+  player.swing = 1; playTone(220 + racketLv * 120, 0.1, 'sawtooth', 0.14);
+  const reach = 3.8 + racketLv * 1.2, stunDur = 2.4 + racketLv * 1.2;
+  enemyObjs.forEach(e => {
+    if (Math.hypot(e.x - player.x, e.z - player.z) < reach) {
+      e.stun = e.isBoss ? stunDur * 0.7 : stunDur;
+      const a = Math.atan2(e.z - player.z, e.x - player.x);
+      e.x += Math.cos(a) * 2.5; e.z += Math.sin(a) * 2.5;
+      playTone(540, 0.1, 'square', 0.16);
+      spawnFloat3D(e.x, 3.0, e.z, racketLv > 0 ? '⚡ 光剑重扣击晕！' : '💥 击晕！', '#fde047');
+    }
+  });
+}
+function tryLootOrTalk() {
+  if (!inRaid || paused || scanningBox) return;
+  if (raidBag.length >= bagCap) { spawnFloat3D(player.x, 3.2, player.z, '🎒 背包满啦！快回绿烟点撤离！', '#facc15'); return; }
+  const near = boxObjs.find(b => !b.opened && Math.hypot(b.x - player.x, b.z - player.z) < 3.4);
+  if (!near) { spawnFloat3D(player.x, 3.0, player.z, '附近没有未开的箱子', '#cbd5e1'); return; }
+  if (near.kind === 'safe') openSafeCrack(near, 1);
+  else {
+    scanningBox = near; scanProg = 0;
+    document.getElementById('centerBarLabel').textContent = '🔍 正在扫描 3D 物资箱...';
+    document.getElementById('centerBarWrap').classList.remove('hidden');
+  }
+}
+
+let crackTarget = null, crackBox = null, crackRound = 1, crackVoice = '';
+function openSafeCrack(box, round) {
+  paused = true; crackBox = box; crackRound = round;
+  const highPool = diffIdx === 2 ? COLLECTIBLES.filter(i => i.r === 'red') : COLLECTIBLES.filter(i => i.r === 'red' || i.r === 'gold');
+  crackTarget = highPool[Math.floor(Math.random() * highPool.length)];
+
+  document.getElementById('laserStage').classList.add('hidden');
+  const grid = document.getElementById('crackChoices');
+  grid.classList.remove('hidden'); grid.classList.remove('single-col'); grid.innerHTML = '';
+  document.getElementById('replayBtn').classList.remove('hidden');
+
+  const modes = ['listen', 'case_neighbor', 'odd_one_out', 'dialogue'];
+  const mode = modes[Math.floor(Math.random() * modes.length)];
+
+  if (mode === 'listen') {
+    crackVoice = crackTarget.s;
+    document.getElementById('crackTitle').textContent = '🔊 听音破译字母锁！';
+    document.getElementById('crackSub').textContent = diffIdx === 0 ? '听英文发音，按下对应的特工字母代号！' : '【高难】仅凭听觉，按下正确的纯字母键！';
+    const others = COLLECTIBLES.filter(i => i.id !== crackTarget.id).sort(()=>Math.random()-0.5).slice(0, 3);
+    [crackTarget, ...others].sort(()=>Math.random()-0.5).forEach(it => {
+      const b = document.createElement('button'); b.className = 'crack-btn';
+      b.innerHTML = diffIdx === 0 ? `${it.id}<span>${it.e}</span>` : `${it.id}`;
+      b.onclick = () => resolveCrack(it.id === crackTarget.id);
+      grid.appendChild(b);
+    });
+    speak('phonics', crackVoice);
+  } else if (mode === 'case_neighbor') {
+    const isNeighbor = Math.random() < 0.5 && crackTarget.id !== 'Z';
+    if (isNeighbor) {
+      const ans = ALPHABET[ALPHABET.indexOf(crackTarget.id) + 1];
+      document.getElementById('crackTitle').textContent = '🔤 字母序列锁（左邻右舍）';
+      document.getElementById('crackSub').textContent = `密码序列：【 ${crackTarget.id} 】的右边紧挨着哪个字母？`;
+      const opts = [ans];
+      while (opts.length < 4) { const r = ALPHABET[Math.floor(Math.random()*26)]; if (!opts.includes(r)) opts.push(r); }
+      opts.sort(()=>Math.random()-0.5).forEach(ch => {
+        const b = document.createElement('button'); b.className = 'crack-btn';
+        b.textContent = ch; b.onclick = () => resolveCrack(ch === ans); grid.appendChild(b);
+      });
+    } else {
+      const ans = crackTarget.id.toLowerCase();
+      document.getElementById('crackTitle').textContent = '🔤 大小写接头人配对';
+      document.getElementById('crackSub').textContent = `找出大写字母【 ${crackTarget.id} 】对应的小写接头人！`;
+      const opts = [ans];
+      while (opts.length < 4) { const r = ALPHABET[Math.floor(Math.random()*26)].toLowerCase(); if (!opts.includes(r)) opts.push(r); }
+      opts.sort(()=>Math.random()-0.5).forEach(ch => {
+        const b = document.createElement('button'); b.className = 'crack-btn';
+        b.textContent = ch; b.onclick = () => resolveCrack(ch === ans); grid.appendChild(b);
+      });
+    }
+    document.getElementById('replayBtn').classList.add('hidden');
+  } else if (mode === 'odd_one_out') {
+    const foods = COLLECTIBLES.filter(i => i.cat === 'food').sort(()=>Math.random()-0.5).slice(0, 3);
+    const imposter = COLLECTIBLES.filter(i => i.cat === 'animal').sort(()=>Math.random()-0.5)[0];
+    document.getElementById('crackTitle').textContent = '🕵️ 安检抓卧底（找不同类）';
+    document.getElementById('crackSub').textContent = '这 4 个箱子里混进了 1 个不同类的“卧底”，点出它！';
+    document.getElementById('replayBtn').classList.add('hidden');
+    [...foods, imposter].sort(()=>Math.random()-0.5).forEach(it => {
+      const b = document.createElement('button'); b.className = 'crack-btn';
+      b.innerHTML = `${it.e}<span>${it.w}</span>`;
+      b.onclick = () => resolveCrack(it.id === imposter.id);
+      grid.appendChild(b);
+    });
+  } else {
+    const dlg = DIALOGUES[Math.floor(Math.random() * DIALOGUES.length)];
+    crackVoice = dlg.q;
+    grid.classList.add('single-col');
+    document.getElementById('crackTitle').textContent = '📻 特工电台暗号（情景对话）';
+    document.getElementById('crackSub').textContent = `电台传来声音：“ ${dlg.q} ” — 怎么回复？`;
+    [dlg.ok, ...dlg.bad].sort(()=>Math.random()-0.5).forEach(ans => {
+      const b = document.createElement('button'); b.className = 'crack-btn text-opt';
+      b.textContent = ans; b.onclick = () => resolveCrack(ans === dlg.ok); grid.appendChild(b);
+    });
+    speak('phonics', crackVoice);
+  }
+  document.getElementById('crackOverlay').classList.remove('hidden');
+}
+function replayCrackSound() { if (crackVoice) speak('phonics', crackVoice); }
+
+function resolveCrack(isRight) {
+  if (isRight) {
+    if (crackRound < DIFFS[diffIdx].rounds) { sfxBlueDrop(); openSafeCrack(crackBox, crackRound + 1); return; }
+    startLaserCut(crackTarget);
+  } else {
+    document.getElementById('crackOverlay').classList.add('hidden');
+    paused = false; sfxAlarm();
+    spawnFloat3D(player.x, 3.2, player.z, '🚨 破译失败！恐龙警报拉响！', '#ef4444');
+    pushChat('🚨 阿星：糟糕！警报惊动恐龙巡逻队了，快开喷气拉开距离！');
+    enemyObjs.forEach(e => { e.alert = 7; });
+  }
+}
+
+/* ====== 四线三格激光切割（支持强制横屏坐标） ====== */
+const lCanvas = document.getElementById('laserCanvas'), lCtx = lCanvas.getContext('2d');
+let laserActive = false, laserDrawing = false, laserProg = 0, lastPt = null;
+function startLaserCut(item) {
+  laserActive = true; laserDrawing = false; laserProg = 0; lastPt = null;
+  document.getElementById('crackChoices').classList.add('hidden');
+  document.getElementById('replayBtn').classList.add('hidden');
+  document.getElementById('laserStage').classList.remove('hidden');
+  document.getElementById('crackTitle').textContent = `⚡ 四线三格激光切割【${item.id}】`;
+  document.getElementById('crackSub').textContent = `按规范位置划出字母 ${item.id}，切开大红保险箱！`;
+  document.getElementById('laserFill').style.width = '0%';
+  lCtx.fillStyle = '#090d16'; lCtx.fillRect(0, 0, 260, 190);
+  [34, 78, 122, 166].forEach((y, idx) => {
+    lCtx.strokeStyle = idx === 2 ? 'rgba(239,68,68,0.65)' : 'rgba(56,189,248,0.4)';
+    lCtx.lineWidth = idx === 2 ? 2 : 1.5;
+    lCtx.beginPath(); lCtx.moveTo(12, y); lCtx.lineTo(248, y); lCtx.stroke();
+  });
+  lCtx.strokeStyle = 'rgba(250, 204, 21, 0.7)'; lCtx.lineWidth = 4; lCtx.setLineDash([7, 5]);
+  lCtx.font = '900 118px sans-serif'; lCtx.textAlign = 'center'; lCtx.textBaseline = 'alphabetic';
+  lCtx.strokeText(item.id, 130, 122); lCtx.setLineDash([]);
+}
+function getLaserPos(e) {
+  const r = lCanvas.getBoundingClientRect();
+  if (isForceLandscape) {
+    return {
+      x: (e.clientY - r.top) * (260 / r.height),
+      y: (r.right - e.clientX) * (190 / r.width)
+    };
+  }
+  return { x: (e.clientX - r.left) * (260 / r.width), y: (e.clientY - r.top) * (190 / r.height) };
+}
+lCanvas.addEventListener('pointerdown', e => { if (laserActive) { laserDrawing = true; lastPt = getLaserPos(e); } });
+lCanvas.addEventListener('pointermove', e => {
+  if (!laserActive || !laserDrawing) return;
+  const pt = getLaserPos(e);
+  if (lastPt) {
+    const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
+    if (dist > 3) {
+      lCtx.strokeStyle = '#ef4444'; lCtx.lineWidth = 9; lCtx.lineCap = 'round';
+      lCtx.beginPath(); lCtx.moveTo(lastPt.x, lastPt.y); lCtx.lineTo(pt.x, pt.y); lCtx.stroke();
+      lCtx.strokeStyle = '#fef08a'; lCtx.lineWidth = 3.5;
+      lCtx.beginPath(); lCtx.moveTo(lastPt.x, lastPt.y); lCtx.lineTo(pt.x, pt.y); lCtx.stroke();
+      sfxLaser();
+      if (pt.x > 40 && pt.x < 220 && pt.y > 20 && pt.y < 155) {
+        laserProg += dist * 0.45;
+        document.getElementById('laserFill').style.width = Math.min(100, laserProg) + '%';
+        if (laserProg >= 100) {
+          laserActive = false; laserDrawing = false;
+          document.getElementById('crackOverlay').classList.add('hidden');
+          paused = false; crackBox.opened = true; crackBox.mesh.visible = false;
+          grantLoot(crackTarget, crackBox.x, crackBox.z);
+        }
+      }
+      lastPt = pt;
+    }
+  }
+});
+window.addEventListener('pointerup', () => { laserDrawing = false; lastPt = null; });
+
+function grantLoot(item, x, z) {
+  raidBag.push(item); updateRaidHUD();
+  if (item.r === 'red' || item.r === 'gold') {
+    sfxRedDrop();
+    pushChat(`🔥 阿星：卧槽出【${RARITY_CN[item.r]}】了！${item.e} ${item.w}（${item.cn}）！快带回绿烟！`);
+  } else {
+    sfxBlueDrop();
+    pushChat(`${RARITY_ICON[item.r]} 摸出 ${item.e} ${item.w}（${item.cn}）`);
+  }
+  speak('phonics', item.s);
+  spawnFloat3D(x, 2.5, z, `${RARITY_ICON[item.r]}出${RARITY_CN[item.r]}！${item.e} ${item.w}（${item.cn}）`, RARITY_COL[item.r]);
+  if (raidBag.length >= bagCap) pushChat(`🎒 爷爷：孙儿背包塞满啦！快跑回茶馆门口绿烟按撤离按钮！`);
+}
+
+function finishRaid(success, reason) {
+  inRaid = false; paused = true; extracting = false;
+  document.getElementById('centerBarWrap').classList.add('hidden');
+  document.getElementById('btnExtract').classList.add('hidden');
+  document.getElementById('hudTop').classList.add('hidden');
+  document.getElementById('chatBox').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+
+  const d = DIFFS[diffIdx];
+  const val = success ? Math.round(raidBag.reduce((s, i) => s + i.val, 0) * d.mult) : 0;
+  let gainExp = success ? Math.max(40, Math.round(val / 250)) : 10;
+  exp += gainExp;
+  while (rankIdx < RANKS.length - 1 && exp >= (rankIdx + 1) * 120) { exp -= (rankIdx + 1) * 120; rankIdx++; }
+
+  if (success) {
+    totalWealth += val; raidBag.forEach(i => unlockedVault.add(i.id)); sfxRedDrop();
+    speak('axing', `直升机起飞！撤离成功，带出价值${val}茶币！`);
+  } else {
+    sfxAlarm(); speak('grandpa', '没事孙儿，升级一下装备再来帮爷爷夺宝！');
+  }
+  document.getElementById('resTitle').textContent = success ? `🚁 ${d.name}撤离成功！` : `💥 撤离失败（${reason}）`;
+  document.getElementById('resValue').textContent = success ? `带出总价值：${val} 🍵` : '本局物资未能带出';
+  document.getElementById('resValue').style.color = success ? '#4ade80' : '#ef4444';
+  document.getElementById('resExp').textContent = `获得经验 +${gainExp} EXP | 当前段位：${RANKS[rankIdx]}`;
+  document.getElementById('resList').innerHTML = raidBag.length ? raidBag.map(i => `<div><span style="color:${RARITY_COL[i.r]};font-weight:900;">[${RARITY_CN[i.r]}]</span> <b style="color:#fde047;">${i.id}</b> ${i.e} ${hlWord(i.w, i.id)}（${i.cn}）</div>`).join('') : '空手安全撤离~';
+  document.getElementById('resultOverlay').classList.remove('hidden');
+}
+function returnToLobby() {
+  document.getElementById('resultOverlay').classList.add('hidden');
+  document.getElementById('lobbyScreen').classList.remove('hidden');
+  renderLobby();
+}
+
+/* ====== 8. 摇杆（自动适配强制横屏方向）与键盘 ====== */
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space') doSwing();
+  if (e.key.toLowerCase() === 'e') tryLootOrTalk();
+  if (e.key.toLowerCase() === 'q') useDash();
+  if (e.key.toLowerCase() === 'r') useRadar();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+let joyX = 0, joyY = 0, jActive = false;
+const jBase = document.getElementById('joystickBase'), jKnob = document.getElementById('joystickKnob');
+function handleJoy(cx, cy) {
+  const r = jBase.getBoundingClientRect();
+  let dx = cx - (r.left + r.width/2), dy = cy - (r.top + r.height/2);
+  if (isForceLandscape) { const tmp = dx; dx = dy; dy = -tmp; }
+  const d = Math.hypot(dx, dy), m = 28;
+  if (d > m) { dx = dx/d*m; dy = dy/d*m; }
+  jKnob.style.left = (26+dx)+'px'; jKnob.style.top = (26+dy)+'px';
+  joyX = dx/m; joyY = dy/m;
+}
+jBase.addEventListener('pointerdown', e => { jActive = true; handleJoy(e.clientX, e.clientY); });
+window.addEventListener('pointermove', e => { if (jActive) handleJoy(e.clientX, e.clientY); });
+window.addEventListener('pointerup', () => { jActive = false; joyX = joyY = 0; jKnob.style.left = '26px'; jKnob.style.top = '26px'; });
+
+/* ====== 9. 3D 主渲染循环 ====== */
+let lastT = performance.now();
+const projVec = new THREE.Vector3();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (!scene) return;
+
+  smokeParticles.forEach(s => {
+    s.userData.y += s.userData.spd * dt;
+    if (s.userData.y > 9) s.userData.y = 0.2;
+    s.position.y = s.userData.y;
+    s.material.opacity = Math.max(0, 0.55 - s.userData.y * 0.055);
+  });
+
+  if (inRaid && !paused) {
+    raidTime -= dt;
+    if (raidTime <= 22 && !warnedLowTime) {
+      warnedLowTime = true;
+      pushChat('⏱️ 爷爷：只剩 20 秒啦！快冲回茶馆绿烟按【逃出绿烟】！');
+    }
+    if (raidTime <= 0) { finishRaid(false, '撤离超时'); return; }
+    if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
+    if (radarCd > 0) radarCd = Math.max(0, radarCd - dt);
+    if (player.dashTime > 0) player.dashTime = Math.max(0, player.dashTime - dt);
+    if (player.swing > 0) player.swing = Math.max(0, player.swing - dt * 5);
+
+    document.getElementById('btnDash').classList.toggle('cd-dim', dashCd > 0);
+    document.getElementById('btnRadar').classList.toggle('cd-dim', radarCd > 0);
+
+    let mx = joyX, mz = joyY;
+    if (keys['w']||keys['arrowup']) mz = -1;
+    if (keys['s']||keys['arrowdown']) mz = 1;
+    if (keys['a']||keys['arrowleft']) mx = -1;
+    if (keys['d']||keys['arrowright']) mx = 1;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.05) {
+      mx /= Math.max(1, mag); mz /= Math.max(1, mag);
+      const spd = player.dashTime > 0 ? player.speed * 2.2 : player.speed;
+      player.x = Math.max(-WORLD_HALF+2, Math.min(WORLD_HALF-2, player.x + mx * spd * dt));
+      player.z = Math.max(-WORLD_HALF+2, Math.min(WORLD_HALF-2, player.z + mz * spd * dt));
+      player.rotY = Math.atan2(mx, mz);
+    }
+
+    heroGroup.position.set(player.x, mag > 0.05 ? Math.abs(Math.sin(now*0.015))*0.25 : 0, player.z);
+    heroGroup.rotation.y = player.rotY;
+    jetFlame.visible = player.dashTime > 0;
+    racketPivot.rotation.x = player.swing > 0 ? -0.9 + player.swing * 2.4 : 0.6;
+
+    if (radarScale > 0) {
+      radarScale += dt * 26;
+      radarMesh.position.set(player.x, 0.2, player.z);
+      radarMesh.scale.set(radarScale, radarScale, 1);
+      radarMesh.material.opacity = Math.max(0, 1 - radarScale / 30);
+      if (radarScale > 30) { radarScale = 0; radarMesh.visible = false; }
+    }
+
+    boxObjs.forEach(b => { if (!b.opened && b.kind === 'safe') b.mesh.rotation.y += dt * 1.4; });
+
+    if (scanningBox) {
+      if (Math.hypot(scanningBox.x - player.x, scanningBox.z - player.z) > 4.2) {
+        scanningBox = null; document.getElementById('centerBarWrap').classList.add('hidden');
+      } else {
+        scanProg += dt * 105;
+        document.getElementById('centerBarFill').style.width = Math.min(100, scanProg) + '%';
+        if (scanProg >= 100) {
+          scanningBox.opened = true; scanningBox.mesh.visible = false;
+          const pool = diffIdx === 2
+            ? COLLECTIBLES.filter(i => i.r === 'gold' || i.r === 'purple')
+            : COLLECTIBLES.filter(i => i.r === 'blue' || i.r === 'purple' || (Math.random() < 0.25 && i.r === 'gold'));
+          grantLoot(pool[Math.floor(Math.random()*pool.length)], scanningBox.x, scanningBox.z);
+          scanningBox = null; document.getElementById('centerBarWrap').classList.add('hidden');
+        }
+      }
+    }
+
+    // 绿烟撤离区：弹出「逃出绿烟」按钮，点击后 2 秒极速撤离
+    const inExtract = Math.hypot(EXTRACT_PT.x - player.x, EXTRACT_PT.z - player.z) < EXTRACT_PT.r;
+    if (inExtract && !scanningBox) {
+      if (!warnedInSmoke) {
+        warnedInSmoke = true;
+        pushChat('🚁 阿星：你已进入绿烟区！点击下方【逃出绿烟】按钮立刻起飞！');
+      }
+      if (!extracting) {
+        document.getElementById('btnExtract').classList.remove('hidden');
+      } else {
+        extractProg += dt * 52;
+        document.getElementById('centerBarFill').style.width = Math.min(100, extractProg) + '%';
+        if (extractProg >= 100) { finishRaid(true); return; }
+      }
+    } else {
+      warnedInSmoke = false;
+      document.getElementById('btnExtract').classList.add('hidden');
+      if (extracting) {
+        extracting = false; extractProg = 0;
+        document.getElementById('centerBarWrap').classList.add('hidden');
+      }
+    }
+
+    const baseSpd = DIFFS[diffIdx].enemySpd;
+    enemyObjs.forEach(e => {
+      if (e.stun > 0) { e.stun -= dt; e.mesh.rotation.y += dt * 10; return; }
+      if (e.alert > 0) e.alert -= dt;
+      const dist = Math.hypot(player.x - e.x, player.z - e.z);
+      const detectR = e.alert > 0 ? 28 : (e.isBoss ? 15 : 10);
+      if (dist < detectR && dist > 1.1) {
+        const spd = (e.alert > 0 ? baseSpd + 1.8 : baseSpd) * (e.isBoss ? 1.15 : 1);
+        e.x += ((player.x - e.x)/dist) * spd * dt;
+        e.z += ((player.z - e.z)/dist) * spd * dt;
+        e.mesh.rotation.y = Math.atan2(player.x - e.x, player.z - e.z);
+      }
+      e.mesh.position.set(e.x, 0, e.z);
+      if (dist < 1.6) {
+        heroHp -= (e.isBoss ? 35 : 22) * dt;
+        if (heroHp <= 0) { finishRaid(false, '被巡逻怪击倒'); return; }
+      }
+    });
+    updateRaidHUD();
+  }
+
+  const tx = inRaid ? player.x : -4, tz = inRaid ? player.z : -4;
+  camera.position.x += (tx - camera.position.x) * 0.1;
+  camera.position.y += (15.5 - camera.position.y) * 0.1;
+  camera.position.z += (tz + 14.5 - camera.position.z) * 0.1;
+  camera.lookAt(tx, 1, tz - 1);
+
+  const vw = getViewW(), vh = getViewH();
+  floats.forEach(f => {
+    f.y += 1.2 * dt; f.life -= dt;
+    projVec.set(f.x, f.y, f.z).project(camera);
+    f.el.style.left = ((projVec.x * 0.5 + 0.5) * vw) + 'px';
+    f.el.style.top = ((-projVec.y * 0.5 + 0.5) * vh) + 'px';
+    f.el.style.opacity = Math.min(1, f.life);
+    if (f.life <= 0) f.el.remove();
+  });
+  floats = floats.filter(f => f.life > 0);
+
+  renderer.render(scene, camera);
+}
+
+init3D();
+renderLobby();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
